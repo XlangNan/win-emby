@@ -38,7 +38,21 @@ export async function searchOnline(q: string): Promise<OnlineHit[]> {
   const o = loadOpts();
   const kw = q.trim();
   if (!kw) return [];
-  if (o.neteaseApi) {
+  // 两个都填了：先用 netease-api，连不上或没搜到就换 Meting
+  if (o.neteaseApi && o.metingApi) {
+    let first: OnlineHit[] = [], err: unknown = null;
+    try { first = await searchNetease(kw); } catch (e) { err = e; }
+    if (first.length) return first;
+    try { return await searchMeting(kw); } catch (e2) { if (err) throw err; throw e2; }
+  }
+  if (o.neteaseApi) return searchNetease(kw);
+  if (o.metingApi) return searchMeting(kw);
+  throw new Error('还没有设置在线来源：到「设置 → 音乐选项」里填写 netease-api 或 meting-api 的地址');
+}
+
+async function searchNetease(kw: string): Promise<OnlineHit[]> {
+  const o = loadOpts();
+  {
     const base = withBase(o.neteaseApi);
     type R = { result?: { songs?: { id: number; name: string; ar?: { name: string }[]; artists?: { name: string }[]; dt?: number; al?: { name: string; picUrl?: string }; album?: { name: string; picUrl?: string } }[] } };
     let r: R;
@@ -53,7 +67,11 @@ export async function searchOnline(q: string): Promise<OnlineHit[]> {
       return { key: `n${x.id}`, title: x.name, artist: (x.ar || x.artists || []).map((a) => a.name).join(' / '), album: al?.name || '', dur: x.dt ? x.dt / 1000 : undefined, pic, source: 'netease' as const, id: String(x.id) };
     });
   }
-  if (o.metingApi) {
+}
+
+async function searchMeting(kw: string): Promise<OnlineHit[]> {
+  const o = loadOpts();
+  {
     const b = o.metingApi.trim().replace(/^(?!https?:\/\/)/i, 'http://');
     const url = `${b}${b.includes('?') ? '&' : '?'}server=netease&type=search&id=${encodeURIComponent(kw)}`;
     const raw = await getJson<Record<string, unknown>[] | { data?: Record<string, unknown>[] }>(url);
@@ -62,7 +80,6 @@ export async function searchOnline(q: string): Promise<OnlineHit[]> {
       key: `m${i}`, title: str(x.title || x.name), artist: str(x.author || x.artist), album: '', pic: str(x.pic), source: 'meting' as const, id: str(x.id || x.songid || ''), lrc: str(x.lrc),
     }));
   }
-  throw new Error('还没有设置在线来源：到「设置 → 音乐选项」里填写 netease-api 或 meting-api 的地址');
 }
 
 export async function fetchLyric(h: OnlineHit): Promise<string> {
@@ -75,9 +92,12 @@ export async function fetchLyric(h: OnlineHit): Promise<string> {
   }
   const l = h.lrc || '';
   let t = '';
-  if (/^https?:\/\//i.test(l)) t = await getText(l);
-  else if (l.includes('[')) t = l;
-  else if (h.id) { const b = withBase(o.metingApi); t = await getText(`${b}${b.includes('?') ? '&' : '?'}server=netease&type=lrc&id=${encodeURIComponent(h.id)}`); }
+  const viaId = async (): Promise<string> => { const b = withBase(o.metingApi); return getText(`${b}${b.includes('?') ? '&' : '?'}server=netease&type=lrc&id=${encodeURIComponent(h.id)}`); };
+  try {
+    if (/^https?:\/\//i.test(l)) t = await getText(l);
+    else if (l.includes('[')) t = l;
+  } catch { /* 返回的歌词地址不通（常见：Meting 里写成了内网 / 别的域名）→ 用你填的地址按歌曲 id 再取一次 */ }
+  if (!t.trim() && h.id) t = await viaId();
   if (!t.trim()) throw new Error('没有取到歌词');
   return t;
 }
