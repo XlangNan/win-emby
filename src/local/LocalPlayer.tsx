@@ -330,6 +330,8 @@ export default function LocalPlayer() {
     step(1);
   };
 
+  // 屏幕常亮跟着播放走：暂停 / 整个列表播完停住后，让系统正常息屏
+  useEffect(() => { try { androidBridge()?.setKeepScreen?.(!paused); } catch { /* ignore */ } }, [paused]);
   // 循环方式、夜间音量、熄屏
   useEffect(() => { void readyRef.current?.then((s) => s?.set('loop-file', prefs.loop === 'one' ? 'inf' : 'no').catch(() => undefined)); }, [prefs.loop]);
   useEffect(() => {

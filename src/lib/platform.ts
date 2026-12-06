@@ -17,6 +17,8 @@ export interface AndroidBridge {
   getProp(name: string, type: string): MaybeP<string>;
   setFullscreen(on: boolean): void;
   setBrightness(v: number): void;
+  /** 播放时常亮、暂停 / 播完放开（仅安卓 mpv 桥实现） */
+  setKeepScreen?(on: boolean): void;
   getBrightness(): number;
   getSysVolume(): number;
   setSysVolume(v: number): void;

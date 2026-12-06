@@ -102,10 +102,17 @@ html:not([data-motion='off']) input[type='checkbox']:not(.sel-box){
 .cfg-desk{ width: 100%; box-sizing: border-box; }
 .cfg-main{ width: 100%; }
 .cfg-body > .we-set{ width: 100%; box-sizing: border-box; }
-.cfg-wrap{ min-height: min-content; }
+.cfg-wrap{ min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .cfg-wrap > *{ flex: none !important; }
 .cfg-group{ flex: none !important; height: auto !important; max-height: none !important; overflow: hidden; }
 .cfg-item{ flex: none; height: auto; min-height: 60px; }
 
 /* 手机软键盘弹出时：收起底部导航和迷你播放器，免得悬在键盘上面挡住输入框 */
 html.kb-open .m-tabs, html.kb-open .mu-mini{ display: none !important; }
+
+/* 手机设置页：滚到底时，最后一项要停在悬浮导航栏 / 迷你播放器上方。
+   用一个占位元素撑出底部空间（flex 竖排的滚动容器里，单靠 padding-bottom 在部分 WebView 会被吃掉） */
+:root .m-main .content.cfg-wrap{ padding-bottom: 0 !important; }
+:root .m-main .content.cfg-wrap::after{ content: ''; flex: none; height: calc(var(--m-dock, 0px) + var(--sab, 0px) + 20px); }
+:root .tb-body .content.cfg-wrap{ padding-bottom: 0 !important; }
+:root .tb-body .content.cfg-wrap::after{ content: ''; flex: none; height: calc(var(--mini-h, 0px) + 40px + env(safe-area-inset-bottom, 0px)); }

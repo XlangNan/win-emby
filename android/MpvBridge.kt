@@ -269,6 +269,17 @@ class MpvBridge(private val act: Activity, private val web: WebView) : MPVLib.Ev
         }
     }
 
+    /** 屏幕常亮只在播放时保持；暂停 / 播完就放开，让系统按时息屏 */
+    @JavascriptInterface
+    fun setKeepScreen(on: Boolean) {
+        act.runOnUiThread {
+            try {
+                if (on) act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } catch (_: Throwable) {}
+        }
+    }
+
     @JavascriptInterface
     fun setBrightness(v: Float) {
         act.runOnUiThread {
