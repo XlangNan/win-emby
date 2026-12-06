@@ -92,12 +92,27 @@ export async function fetchLyric(h: OnlineHit): Promise<string> {
   }
   const l = h.lrc || '';
   let t = '';
-  const viaId = async (): Promise<string> => { const b = withBase(o.metingApi); return getText(`${b}${b.includes('?') ? '&' : '?'}server=netease&type=lrc&id=${encodeURIComponent(h.id)}`); };
-  try {
-    if (/^https?:\/\//i.test(l)) t = await getText(l);
-    else if (l.includes('[')) t = l;
-  } catch { /* 返回的歌词地址不通（常见：Meting 里写成了内网 / 别的域名）→ 用你填的地址按歌曲 id 再取一次 */ }
-  if (!t.trim() && h.id) t = await viaId();
+  if (l.includes('[') && !/^https?:\/\//i.test(l)) t = l;
+  else {
+    // Meting 返回的歌词地址常写成它自己看到的内网地址（如 http://192.168.x.x:8091/api?...&auth=...），手机在外面连不上。
+    // 所以优先把地址的「主机部分」换成你在设置里填的那个，保留后面的 ?server=…&auth=…（鉴权码要原样带上）
+    const base = withBase(o.metingApi);
+    const cands: string[] = [];
+    if (/^https?:\/\//i.test(l)) {
+      try {
+        const u = new URL(l), b = new URL(base);
+        if (u.host !== b.host) cands.push(`${b.origin}${u.pathname}${u.search}`, `${base}${u.search}`);
+      } catch { /* 地址解析失败：直接用原地址 */ }
+      cands.push(l);
+    }
+    // 最后一招：只按歌曲 id 取（没有 auth，开了鉴权的服务会拒绝，返回 402 / 403）
+    if (h.id) cands.push(`${base}${base.includes('?') ? '&' : '?'}server=netease&type=lrc&id=${encodeURIComponent(h.id)}`);
+    let lastErr: unknown = null;
+    for (const c of [...new Set(cands)]) {
+      try { t = await getText(c); if (t.trim()) break; } catch (e) { lastErr = e; }
+    }
+    if (!t.trim() && lastErr) throw lastErr;
+  }
   if (!t.trim()) throw new Error('没有取到歌词');
   return t;
 }
@@ -105,9 +120,21 @@ export async function fetchLyric(h: OnlineHit): Promise<string> {
 /** 下载封面并缩小成 JPEG（≤500px）的 data URL，保存在本机，之后不依赖外网 */
 export async function fetchCoverData(url: string): Promise<string> {
   if (!url) throw new Error('这条结果没有封面');
-  const res = await httpFetch(url);
-  if (!res.ok) throw new Error(`封面下载失败 ${res.status}`);
-  return imageToData(await res.blob());
+  // Meting 的封面地址同样可能是内网地址：先换成你填的主机再试，不行再用原地址
+  const urls = [url];
+  try {
+    const m = loadOpts().metingApi;
+    if (m && /\/api\?.*server=/.test(url)) { const u = new URL(url), b = new URL(withBase(m)); if (u.host !== b.host) urls.unshift(`${b.origin}${u.pathname}${u.search}`); }
+  } catch { /* 忽略 */ }
+  let last = '';
+  for (const x of urls) {
+    try {
+      const res = await httpFetch(x);
+      if (!res.ok) { last = `封面下载失败 ${res.status}`; continue; }
+      return await imageToData(await res.blob());
+    } catch (e) { last = e instanceof Error ? e.message : String(e); }
+  }
+  throw new Error(last || '封面下载失败');
 }
 export async function imageToData(blob: Blob): Promise<string> {
   const bmp = await createImageBitmap(blob);
