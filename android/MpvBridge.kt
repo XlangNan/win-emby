@@ -104,11 +104,27 @@ class MpvBridge(private val act: Activity, private val web: WebView) : MPVLib.Ev
         act.runOnUiThread { applyBox() }
     }
 
+    /** 画中画时画面铺满整个小窗（不再按直播竖屏的「顶部一块」摆） */
+    @Volatile private var pip = false
+    fun setPipMode(on: Boolean) { pip = on; act.runOnUiThread { applyBox() } }
+
+    /** 正在播放且有画面时返回 [宽, 高]，否则 null（供进画中画判断；只在主线程调用） */
+    fun playingVideoSize(): IntArray? {
+        if (!alive || !haveSurface) return null
+        return try {
+            if (m.getPropertyBoolean("pause") != false) return null
+            val w = m.getPropertyInt("dwidth") ?: 0
+            val h = m.getPropertyInt("dheight") ?: 0
+            if (w > 0 && h > 0) intArrayOf(w, h) else null
+        } catch (_: Throwable) { null }
+    }
+
     private fun applyBox() {
         val v = sv ?: return
         val lp = v.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        lp.topMargin = if (boxH > 0) boxTop.coerceAtLeast(0) else 0
-        lp.height = if (boxH > 0) boxH else ViewGroup.LayoutParams.MATCH_PARENT
+        val useBox = boxH > 0 && !pip
+        lp.topMargin = if (useBox) boxTop.coerceAtLeast(0) else 0
+        lp.height = if (useBox) boxH else ViewGroup.LayoutParams.MATCH_PARENT
         v.layoutParams = lp
     }
 

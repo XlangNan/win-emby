@@ -368,3 +368,7 @@ html.android * { scrollbar-width: none; }
   background: rgba(36, 36, 41, .9); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
 }
 .m-main .content, :root.android[data-shell] .m-main .content { padding-bottom: calc(var(--m-dock, 0px) + var(--sab) + 14px) !important; }
+
+/* 小窗播放（画中画）：窗口里只留原生画面，网页的所有界面藏起来；WebView 本身是透明的 */
+html.pip, html.pip body, html.pip #root { background: transparent !important; }
+html.pip body > *, html.pip #root > * { visibility: hidden !important; }

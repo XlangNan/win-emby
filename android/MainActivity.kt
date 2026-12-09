@@ -13,6 +13,59 @@ class MainActivity : TauriActivity() {
     private var web: WebView? = null
 
     private var musicOn = false
+
+    // ───────── 小窗播放（画中画） ─────────
+    @Volatile private var pipEnabled = true
+    private var pipPending = false     // 已请求进小窗、系统还没回调
+    private var pipActive = false      // 当前在小窗里
+
+    inner class PipBridge {
+        @android.webkit.JavascriptInterface
+        fun setEnabled(on: Boolean) { pipEnabled = on }
+    }
+
+    /** 有视频正在播放时进入小窗；返回是否已请求 */
+    private fun tryEnterPip(): Boolean {
+        if (!pipEnabled || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+        val sz = bridge?.playingVideoSize() ?: exo?.playingVideoSize() ?: return false
+        return try {
+            // 系统只接受 1:2.39 ~ 2.39:1 的比例
+            val r = (sz[0].toDouble() / sz[1]).coerceIn(0.43, 2.39)
+            val params = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational((r * 1000).toInt(), 1000))
+                .build()
+            pipPending = true
+            val ok = enterPictureInPictureMode(params)
+            if (!ok) pipPending = false
+            ok
+        } catch (_: Throwable) { pipPending = false; false }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        tryEnterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipPending = false
+        pipActive = isInPictureInPictureMode
+        bridge?.setPipMode(isInPictureInPictureMode)
+        exo?.setPipMode(isInPictureInPictureMode)
+        // 网页端：小窗里隐藏全部界面，只留下面的画面
+        web?.evaluateJavascript("document.documentElement.classList.toggle('pip',$isInPictureInPictureMode)", null)
+        // 小窗被点了「关闭」：此时页面已经不在前台，暂停播放
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            bridge?.pauseForBackground(); exo?.pauseForBackground()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 还在小窗状态却停止了（关闭小窗 / 息屏）：暂停，免得后台一直出声
+        if (pipActive) { bridge?.pauseForBackground(); exo?.pauseForBackground() }
+    }
     private var wake: android.os.PowerManager.WakeLock? = null
 
     /** 网页里的音乐在播放时：保持 CPU 唤醒，切到后台 / 息屏后继续出声 */
@@ -118,6 +171,7 @@ class MainActivity : TauriActivity() {
         webView.addJavascriptInterface(ex, "AndroidExo")
         webView.addJavascriptInterface(NetBridge(webView), "AndroidNet")
         webView.addJavascriptInterface(DlnaBridge(this, webView), "AndroidDlna")
+        webView.addJavascriptInterface(PipBridge(), "AndroidPip")
         web = webView
         webView.addJavascriptInterface(MusicKeep(), "AndroidMusic")
         webView.addJavascriptInterface(MusicNotifBridge(), "AndroidMusicNotif")
@@ -128,8 +182,11 @@ class MainActivity : TauriActivity() {
     }
 
     override fun onPause() {
-        bridge?.pauseForBackground()
-        exo?.pauseForBackground()
+        // 进小窗时页面也会走 onPause，但视频要继续播，所以这里不暂停
+        if (!pipPending && !pipActive) {
+            bridge?.pauseForBackground()
+            exo?.pauseForBackground()
+        }
         super.onPause()
         // 音乐在播放：不让 WebView 跟着暂停，后台继续播
         if (musicOn) web?.onResume()

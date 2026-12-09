@@ -8,6 +8,7 @@ import { emby } from '../emby/client';
 import { getSession, listAccounts, removeAccount, sameAccount, saveSession } from '../emby/session';
 import type { EmbyItem, Session } from '../emby/types';
 import { isAndroid, isMobileApp } from '../lib/platform';
+import { loadPip, pipSupported, savePip } from '../lib/pip';
 import { fetchHistory, firstSync, loadSync, platform, platformLabel, pullApply, pushNow, setAuto, syncLogin, syncLogout, useSync, type Meta } from '../sync/sync';
 import { applyFont, FONT_PRESETS, loadFont } from '../lib/font';
 import { applyMode, loadMode, MODE_LABELS, type ModePref } from '../lib/mode';
@@ -400,6 +401,22 @@ function ModeSettings() {
   );
 }
 
+function PipSettings() {
+  const [on, setOn] = useState(loadPip());
+  if (!pipSupported()) return null;
+  return (
+    <div className="card we-set" style={{ marginBottom: 14 }}>
+      <h3>小窗播放</h3>
+      <label className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+        <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); savePip(e.target.checked); }} />
+        <span>看视频时返回桌面，自动缩成小窗继续播放
+          <span className="muted" style={{ display: 'block', fontSize: 12 }}>需要系统允许本应用的「画中画」（设置 → 应用 → 织影 → 画中画）。小窗里点关闭会暂停；点小窗回到应用继续看。</span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
 function FontSettings() {
   const [f, setF] = useState(loadFont());
   const upd = (n: Partial<typeof f>): void => {
@@ -739,6 +756,7 @@ export default function ConfigPage() {
     ) },
     { cat: 'sub', title: '追更服务', kw: '追更 kuakego 订阅', node: <KgSettings key="kg" /> },
     { cat: 'sub', title: 'MoviePilot', kw: 'moviepilot 下载 订阅', node: <MpSettings key="mp" /> },
+    { cat: 'play', title: '小窗播放', kw: '小窗 画中画 悬浮 桌面 后台 pip', node: <PipSettings key="pip" /> },
     { cat: 'music', title: 'Navidrome', kw: '音乐 navidrome 服务器 账号', node: <NavidromeSettings key="nd" /> },
     { cat: 'music', title: '音乐选项', kw: '音乐 选项 歌词 在线 音质', node: <MusicOptionsSettings key="mo" /> },
     { cat: 'look', title: '外观', kw: '外观 主题 浅色 深色 模式 皮肤', node: <ModeSettings key="mode" /> },

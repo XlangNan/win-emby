@@ -19,6 +19,19 @@ for (const perm of ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', '
   if (!x.includes(`android.permission.${perm}`)) x = x.replace('<application', `<uses-permission android:name="android.permission.${perm}" />\n    <application`);
 }
 if (!x.includes('android.permission.WAKE_LOCK')) x = x.replace('<application', '<uses-permission android:name="android.permission.WAKE_LOCK" />\n    <application');
+// 小窗播放（画中画）：主 Activity 声明支持，并自己处理窗口尺寸变化（否则进小窗会重建页面、播放中断）
+x = x.replace(/<activity\b[^>]*android:name="\.MainActivity"[^>]*>/, (tag) => {
+  let t = tag;
+  if (!/supportsPictureInPicture/.test(t)) t = t.replace('<activity', '<activity android:supportsPictureInPicture="true"');
+  const need = ['orientation', 'screenSize', 'smallestScreenSize', 'screenLayout', 'keyboardHidden', 'keyboard', 'uiMode', 'density'];
+  const m = t.match(/android:configChanges="([^"]*)"/);
+  if (m) {
+    const have = new Set(m[1].split('|'));
+    need.forEach((n) => have.add(n));
+    t = t.replace(m[0], `android:configChanges="${[...have].join('|')}"`);
+  } else t = t.replace('<activity', `<activity android:configChanges="${need.join('|')}"`);
+  return t;
+});
 fs.writeFileSync(mf, x);
 
 // 2. 依赖

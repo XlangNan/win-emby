@@ -9,6 +9,7 @@ import { applyTheme, initTheme } from './lib/theme';
 import { isMobileApp } from './lib/platform';
 import { initFont } from './lib/font';
 import { initMode } from './lib/mode';
+import { initPip } from './lib/pip';
 import { startSync } from './sync/sync';
 import './lib/platform';
 import './styles/global.css';
@@ -32,6 +33,7 @@ initTheme();
 if (isMobileApp) applyTheme('netflix'); // 手机端固定用流媒体风格
 initFont();
 initMode();
+initPip();
 installDragRegion();
 if (isMobileApp) installKeyboardAware();
 installWinFit();

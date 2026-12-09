@@ -1,7 +1,7 @@
 <Window x:Class="Weave.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="织影 Weave" Width="1240" Height="780" MinWidth="820" MinHeight="560"
+        Title="织影 Weave" Icon="app.ico" Width="1240" Height="780" MinWidth="820" MinHeight="560"
         Background="{StaticResource Bg}" WindowStartupLocation="CenterScreen"
         PreviewMouseDown="Window_PreviewMouseDown" PreviewKeyDown="Window_PreviewKeyDown">
   <Grid>

@@ -69,12 +69,23 @@ async function searchNetease(kw: string): Promise<OnlineHit[]> {
   }
 }
 
+/** Meting 的接口在 /api。只填了主机和端口（没带路径）时自动补 /api，免得请求打到网站根路径得到 404 */
+function metingBases(): string[] {
+  const b = loadOpts().metingApi.trim().replace(/^(?!https?:\/\/)/i, 'http://');
+  try {
+    const u = new URL(b);
+    if ((u.pathname === '/' || u.pathname === '') && !u.search) return [`${u.origin}/api`, u.origin];
+  } catch { /* 地址写得不对：按原样用 */ }
+  return [b];
+}
+
 async function searchMeting(kw: string): Promise<OnlineHit[]> {
-  const o = loadOpts();
   {
-    const b = o.metingApi.trim().replace(/^(?!https?:\/\/)/i, 'http://');
-    const url = `${b}${b.includes('?') ? '&' : '?'}server=netease&type=search&id=${encodeURIComponent(kw)}`;
-    const raw = await getJson<Record<string, unknown>[] | { data?: Record<string, unknown>[] }>(url);
+    let raw: Record<string, unknown>[] | { data?: Record<string, unknown>[] } | null = null, err: unknown = null;
+    for (const b of metingBases()) {
+      try { raw = await getJson(`${b}${b.includes('?') ? '&' : '?'}server=netease&type=search&id=${encodeURIComponent(kw)}`); break; } catch (e) { err ??= e; }
+    }
+    if (!raw) throw err;
     const r = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
     return r.map((x, i) => ({
       key: `m${i}`, title: str(x.title || x.name), artist: str(x.author || x.artist), album: '', pic: str(x.pic), source: 'meting' as const, id: str(x.id || x.songid || ''), lrc: str(x.lrc),
@@ -96,7 +107,7 @@ export async function fetchLyric(h: OnlineHit): Promise<string> {
   else {
     // Meting 返回的歌词地址常写成它自己看到的内网地址（如 http://192.168.x.x:8091/api?...&auth=...），手机在外面连不上。
     // 所以优先把地址的「主机部分」换成你在设置里填的那个，保留后面的 ?server=…&auth=…（鉴权码要原样带上）
-    const base = withBase(o.metingApi);
+    const base = metingBases()[0].replace(/\/+$/, '');
     const cands: string[] = [];
     if (/^https?:\/\//i.test(l)) {
       try {

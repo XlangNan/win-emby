@@ -229,11 +229,24 @@ class ExoBridge(private val act: Activity, private val web: WebView) : Player.Li
         main.post { applyBox() }
     }
 
+    @Volatile private var pip = false
+    fun setPipMode(on: Boolean) { pip = on; main.post { applyBox() } }
+
+    /** 正在播放且有画面时返回 [宽, 高]，否则 null（供进画中画判断；只在主线程调用） */
+    fun playingVideoSize(): IntArray? {
+        val pl = p ?: return null
+        return try {
+            val vs = pl.videoSize
+            if (pl.isPlaying && vs.width > 0 && vs.height > 0) intArrayOf((vs.width * vs.pixelWidthHeightRatio).toInt().coerceAtLeast(1), vs.height) else null
+        } catch (_: Throwable) { null }
+    }
+
     private fun applyBox() {
         val fl = root ?: return
         val lp = fl.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        lp.topMargin = if (boxH > 0) boxTop.coerceAtLeast(0) else 0
-        lp.height = if (boxH > 0) boxH else ViewGroup.LayoutParams.MATCH_PARENT
+        val useBox = boxH > 0 && !pip
+        lp.topMargin = if (useBox) boxTop.coerceAtLeast(0) else 0
+        lp.height = if (useBox) boxH else ViewGroup.LayoutParams.MATCH_PARENT
         fl.layoutParams = lp
     }
 
