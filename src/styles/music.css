@@ -534,8 +534,8 @@
 .mu-np-top{ grid-template-columns: 44px minmax(0, 1fr) 44px 44px; }
 .mu-np-btns .mu-ib{ width: 48px; height: 48px; }
 .mu-np-btns .mu-ib-big{ width: 64px; height: 64px; }
-.mu-np-foot{ display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px auto; align-items: center; gap: 6px; }
-.mu-np-foot .mu-np-st{ text-align: center; }
+.mu-np-foot{ display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 44px auto; align-items: center; gap: 6px; }
+.mu-np-foot .mu-np-st{ text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mu-np-foot .mu-np-vol{ display: none; }
 .mu-ut{ white-space: nowrap; }
 .mu-mini.inline .mu-mini-txt{ min-width: 0; flex: 1; }
