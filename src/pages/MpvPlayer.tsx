@@ -813,7 +813,14 @@ export default function MpvPlayer({ id, onFail }: { id: string; onFail: (msg: st
   useEffect(() => {
     if (!sleepAt) return;
     const t = window.setTimeout(() => { setSleepAt(0); void sessRef.current?.set('pause', 'yes'); void exitRef.current(); }, Math.max(0, sleepAt - Date.now()));
-    return () => window.clearTimeout(t);
+    // 原生兜底：息屏 / 切后台后网页计时器可能被系统挂起，原生层晚 10 秒再检查一次，
+    // 网页正常退出时会取消它（见下面的清理），只有网页没动才由原生层暂停并关闭
+    const nat = (v: number): void => {
+      try { (androidBridge() as { setSleep?: (n: number) => void } | null)?.setSleep?.(v); } catch { /* ignore */ }
+      try { (window as unknown as { AndroidExo?: { setSleep?: (n: number) => void } }).AndroidExo?.setSleep?.(v); } catch { /* ignore */ }
+    };
+    nat(sleepAt + 10000);
+    return () => { window.clearTimeout(t); nat(0); };
   }, [sleepAt]);
   const setSleepMin = (m: number): void => { setSleepEnd(false); setSleepAt(m > 0 ? Date.now() + m * 60000 : 0); setMenu(''); };
   const setSleepClock = (hhmm: string): boolean => {

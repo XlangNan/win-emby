@@ -241,6 +241,36 @@ class ExoBridge(private val act: Activity, private val web: WebView) : Player.Li
         } catch (_: Throwable) { null }
     }
 
+    // ───────── 原生定时停止（网页被系统挂起、息屏后 JS 计时器不走时的兜底） ─────────
+    private var sleepEnd = 0L
+    private val sleepTick = object : Runnable {
+        override fun run() {
+            if (sleepEnd <= 0L) return
+            val left = (sleepEnd - System.currentTimeMillis()) / 1000.0
+            try {
+                if (left <= 0) {
+                    sleepEnd = 0L
+                    p?.pause()
+                    act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    act.finishAndRemoveTask()
+                    return
+                }
+                if (left <= 60) p?.volume = (left / 60.0).toFloat().coerceIn(0f, 1f)   // 最后一分钟渐弱
+            } catch (_: Throwable) {}
+            main.postDelayed(this, 1000)
+        }
+    }
+
+    @JavascriptInterface
+    fun setSleep(endAtMs: Long) {
+        main.post {
+            main.removeCallbacks(sleepTick)
+            try { p?.volume = 1f } catch (_: Throwable) {}
+            sleepEnd = endAtMs
+            if (endAtMs > 0L) main.post(sleepTick)
+        }
+    }
+
     private fun applyBox() {
         val fl = root ?: return
         val lp = fl.layoutParams as? ViewGroup.MarginLayoutParams ?: return
