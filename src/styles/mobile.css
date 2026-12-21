@@ -110,7 +110,7 @@ html.android body { font-size: 15px; }
 :root.android[data-shell] .card-media .no-cover { align-items: center; justify-content: center; font-size: 11px; }
 :root.android[data-shell] .card-media.we-land img, :root.android[data-shell] .card-media.we-land .no-cover { aspect-ratio: 16 / 9; }
 :root.android[data-shell] .nf-row-scroll .card-media .meta { display: block; padding: 6px 2px 0; }
-:root.android[data-shell] .nf-row-scroll .card-media .name { font-size: 12.5px; line-height: 1.3; font-weight: 500; color: rgba(255,255,255,.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.android[data-shell] .nf-row-scroll .card-media .name { font-size: 12.5px; line-height: 1.3; font-weight: 500; color: var(--text, rgba(255,255,255,.92)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root.android[data-shell] .nf-row-scroll .card-media:not(.we-land) .remarks { display: none; }
 :root.android[data-shell] .nfd-sim .card-media .meta { display: none; }
 :root.android[data-shell] .card-media .meta { padding: 5px 2px 0; }
